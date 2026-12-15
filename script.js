@@ -1,1 +1,778 @@
 
+const SUPABASE_URL =
+  "https://iozwhcyulwcbpuvdfohr.supabase.co";
+
+const SUPABASE_KEY =
+  "sb_publishable_kQm4tQfip5Qf9-FV_COwJQ_EgX1u1cD";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const $ = (id) => document.getElementById(id);
+
+let currentGrade = "7";
+let currentFilter = "all";
+let coachGrade = null;
+let updates = [];
+let editingId = null;
+let loadError = "";
+
+// ========================================
+// COMPETITION SCHEDULE
+// ========================================
+
+const games = [
+  ["2027-01-09", "Calvary Christian Academy", "5:00 PM", "MAP"],
+  ["2027-01-11", "Blessed Sacrament", "6:00 PM", "Blessed Sacrament"],
+  ["2027-01-12", "SDMS", "4:30 PM", "SDMS"],
+  ["2027-01-19", "Johns Hill", "5:00 PM", "MAP"],
+  ["2027-01-20", "Holy Cross Champaign", "5:00 PM", "MAP"],
+  ["2027-01-26", "Ellsworth Daneby Jr.", "5:00 PM", "MAP"],
+  ["2027-01-30", "Warrensburg-Latham Tournament", "TBD", "MAP", "tournament"],
+  ["2027-02-02", "Hope Academy", "5:00 PM", "MAP"],
+  ["2027-02-06", "Springfield Franklin Tournament", "TBD", "Springfield Franklin", "tournament"],
+  ["2027-02-08", "Unity Christian", "5:30 PM", "Unity Christian"],
+  ["2027-02-09", "Decatur Catholic", "5:00 PM", "Decatur Catholic"],
+  ["2027-02-11", "Dennis", "6:00 PM", "St. Paul's"],
+  ["2027-02-15", "Warrensburg-Latham Middle School", "5:00 PM", "MAP"],
+  ["2027-02-16", "Edinburg", "5:00 PM", "MAP"],
+  ["2027-02-17", "Meridian", "6:00 PM", "Meridian"],
+  ["2027-02-18", "Robertson Charter", "5:00 PM", "MAP"],
+  ["2027-02-22", "Springfield Grant", "5:00 PM", "MAP"],
+  ["2027-02-23", "Johns Hill", "4:30 PM", "Johns Hill"],
+  ["2027-02-25", "Mt. Zion", "6:00 PM", "MAP"]
+];
+
+// ========================================
+// TENTATIVE 7TH GRADE PRACTICES
+// ========================================
+
+const practiceDates = [
+  "2027-01-04",
+  "2027-01-05",
+  "2027-01-07",
+  "2027-01-14",
+  "2027-01-18",
+  "2027-01-21",
+  "2027-01-25",
+  "2027-01-28",
+  "2027-02-01",
+  "2027-02-04"
+];
+
+const baseGames = games.map((game, index) => ({
+  id: `game-${index}`,
+  date: game[0],
+  name: game[1],
+  time: game[2],
+  location: game[3],
+  kind: game[4] || "game",
+  tentative: false,
+  source: "base"
+}));
+
+const basePractices = practiceDates.map((date, index) => ({
+  id: `practice-${index}`,
+  grade: "7",
+  date,
+  name: date === "2027-01-18"
+    ? "Team Practice — Pending Gym Availability"
+    : "Team Practice",
+  time: "3:45–5:00 PM",
+  location: "MAP",
+  kind: "practice",
+  tentative: true,
+  source: "base"
+}));
+
+// ========================================
+// UTILITIES
+// ========================================
+
+function escapeHTML(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formatDate(date) {
+  if (!date) return "Date TBD";
+
+  return new Date(date + "T12:00:00")
+    .toLocaleDateString("en-US", {
+      weekday: "long",
+      month: "long",
+      day: "numeric"
+    });
+}
+
+function todayISO() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Chicago",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(new Date());
+}
+
+function eventLabel(kind) {
+  return {
+    practice: "Practice",
+    game: "Game",
+    tournament: "Tournament",
+    announcement: "Announcement"
+  }[kind] || "Event";
+}
+
+function eventIcon(kind) {
+  return {
+    practice: "🏐",
+    game: "🏆",
+    tournament: "🥇",
+    announcement: "📢"
+  }[kind] || "📅";
+}
+
+// ========================================
+// LOAD SUPABASE UPDATES
+// ========================================
+
+async function loadUpdates() {
+  const { data, error } = await db
+    .from("team_updates")
+    .select("*");
+
+  if (error) {
+    console.error(error);
+    loadError = "Live updates unavailable. Showing the original schedule.";
+  } else {
+    updates = data || [];
+    loadError = "";
+  }
+
+  render();
+}
+
+// ========================================
+// BUILD TEAM SCHEDULE
+// ========================================
+
+function getSchedule() {
+  const base = [
+    ...baseGames,
+    ...(currentGrade === "7" ? basePractices : [])
+  ];
+
+  const live = updates
+    .filter(item =>
+      String(item.grade) === currentGrade &&
+      item.kind !== "announcement"
+    )
+    .map(item => ({
+      ...item,
+      source: "database"
+    }));
+
+  // A live update with the same date, type
+  // and title replaces the original entry.
+
+  const remaining = base.filter(original =>
+    !live.some(item =>
+      item.date === original.date &&
+      item.kind === original.kind &&
+      item.name.trim().toLowerCase() ===
+        original.name.trim().toLowerCase()
+    )
+  );
+
+  return [...remaining, ...live].sort((a, b) =>
+    (a.date || "9999-12-31")
+      .localeCompare(b.date || "9999-12-31")
+  );
+}
+
+// ========================================
+// NEXT EVENT
+// ========================================
+
+function renderNext() {
+  const next = getSchedule().find(event =>
+    event.date && event.date >= todayISO()
+  );
+
+  if (!next) {
+    $("next").innerHTML = `
+      <h2>Next Event</h2>
+      <p>No upcoming events scheduled.</p>
+    `;
+    return;
+  }
+
+  $("next").innerHTML = `
+    <h2>${eventIcon(next.kind)} Next Event</h2>
+    <h3>${escapeHTML(next.name)}</h3>
+    <p>${escapeHTML(formatDate(next.date))}</p>
+    <p>
+      ${escapeHTML(next.time || "Time TBD")}
+      · ${escapeHTML(next.location || "Location TBD")}
+    </p>
+    ${next.tentative
+      ? '<p><strong>Tentative — Pending Confirmation</strong></p>'
+      : ""}
+  `;
+}
+
+// ========================================
+// ANNOUNCEMENTS
+// ========================================
+
+function renderAnnouncements() {
+  const announcements = updates.filter(item =>
+    String(item.grade) === currentGrade &&
+    item.kind === "announcement"
+  );
+
+  if (!announcements.length) {
+    $("ann").innerHTML = `
+      <p class="muted">No announcements at this time.</p>
+    `;
+    return;
+  }
+
+  $("ann").innerHTML = announcements.map(item => `
+    <article class="event">
+      <h3>📢 ${escapeHTML(item.name)}</h3>
+      ${item.date
+        ? `<p>${escapeHTML(formatDate(item.date))}</p>`
+        : ""}
+      ${item.time
+        ? `<p>${escapeHTML(item.time)}</p>`
+        : ""}
+      ${item.location
+        ? `<p>${escapeHTML(item.location)}</p>`
+        : ""}
+      ${item.tentative
+        ? "<p><strong>Tentative</strong></p>"
+        : ""}
+      ${coachActions(item)}
+    </article>
+  `).join("");
+}
+
+// ========================================
+// COACH EDITING BUTTONS
+// ========================================
+
+function coachActions(event) {
+  if (coachGrade !== currentGrade) return "";
+
+  const isLive = event.source === "database" ||
+    event.kind === "announcement";
+
+  return `
+    <div class="event-actions">
+      <button type="button"
+        data-action="edit"
+        data-id="${escapeHTML(event.id)}">
+        ${isLive ? "Edit" : "Publish Update"}
+      </button>
+      ${isLive ? `
+        <button type="button"
+          data-action="delete"
+          data-id="${escapeHTML(event.id)}">
+          Delete
+        </button>
+      ` : ""}
+    </div>
+  `;
+}
+
+// ========================================
+// RENDER SCHEDULE
+// ========================================
+
+function renderEvents() {
+  const schedule = getSchedule();
+
+  const filtered = currentFilter === "all"
+    ? schedule
+    : schedule.filter(event =>
+        event.kind === currentFilter
+      );
+
+  $("note").textContent = [
+    currentGrade === "7"
+      ? "Practice dates are tentative until confirmed by the coach."
+      : "8th-grade practices will be posted by the coach.",
+    loadError
+  ].filter(Boolean).join(" ");
+
+  if (!filtered.length) {
+    $("events").innerHTML = `
+      <p class="muted">No events in this category.</p>
+    `;
+    return;
+  }
+
+  $("events").innerHTML = filtered.map(event => `
+    <article class="event ${escapeHTML(event.kind)}">
+      <div class="event-header">
+        <span class="badge">
+          ${eventIcon(event.kind)}
+          ${eventLabel(event.kind)}
+        </span>
+        ${event.tentative
+          ? '<span class="badge tentative">Tentative</span>'
+          : ""}
+      </div>
+
+      <h3>${escapeHTML(event.name)}</h3>
+
+      <p>📅 ${escapeHTML(formatDate(event.date))}</p>
+      <p>🕒 ${escapeHTML(event.time || "TBD")}</p>
+      <p>📍 ${escapeHTML(event.location || "TBD")}</p>
+
+      ${event.kind !== "practice" ? `
+        <p>
+          <strong>
+            ${event.location === "MAP" ? "HOME" : "AWAY"}
+          </strong>
+        </p>
+      ` : ""}
+
+      ${coachActions(event)}
+    </article>
+  `).join("");
+}
+
+function render() {
+  $("g7").classList.toggle("active", currentGrade === "7");
+  $("g8").classList.toggle("active", currentGrade === "8");
+
+  renderNext();
+  renderAnnouncements();
+  renderEvents();
+}
+
+// ========================================
+// GRADE SWITCHING
+// ========================================
+
+function switchGrade(grade) {
+  currentGrade = grade;
+  currentFilter = "all";
+
+  document.querySelectorAll("[data-filter]")
+    .forEach(button => {
+      button.classList.toggle(
+        "active",
+        button.dataset.filter === "all"
+      );
+    });
+
+  render();
+}
+
+$("g7").addEventListener("click", () => switchGrade("7"));
+$("g8").addEventListener("click", () => switchGrade("8"));
+
+// ========================================
+// SCHEDULE FILTERS
+// ========================================
+
+document.querySelectorAll("[data-filter]")
+  .forEach(button => {
+    button.addEventListener("click", () => {
+      currentFilter = button.dataset.filter;
+
+      document.querySelectorAll("[data-filter]")
+        .forEach(item => item.classList.remove("active"));
+
+      button.classList.add("active");
+
+      renderEvents();
+    });
+  });
+
+// ========================================
+// COACH AUTHENTICATION
+// ========================================
+
+async function checkCoach() {
+  coachGrade = null;
+
+  $("coach-panel").hidden = true;
+  $("login-form").hidden = false;
+
+  const { data, error } = await db.auth.getUser();
+
+  if (error || !data.user) {
+    render();
+    return;
+  }
+
+  const { data: coach, error: coachError } = await db
+    .from("coaches")
+    .select("grade")
+    .eq("user_id", data.user.id)
+    .maybeSingle();
+
+  if (coachError || !coach) {
+    await db.auth.signOut();
+
+    $("login-status").textContent =
+      "This account is not assigned to a team.";
+
+    render();
+    return;
+  }
+
+  coachGrade = String(coach.grade);
+
+  $("login-form").hidden = true;
+  $("coach-panel").hidden = false;
+
+  $("coach-grade").textContent =
+    `Authorized Team: ${coachGrade}th Grade`;
+
+  $("login-status").textContent =
+    "Successfully logged in.";
+
+  switchGrade(coachGrade);
+}
+
+$("login-form").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  $("login-status").textContent = "Logging in...";
+
+  const { error } = await db.auth.signInWithPassword({
+    email: $("email").value.trim(),
+    password: $("password").value
+  });
+
+  if (error) {
+    $("login-status").textContent = error.message;
+    return;
+  }
+
+  $("password").value = "";
+
+  await checkCoach();
+});
+
+$("logout").addEventListener("click", async () => {
+  const { error } = await db.auth.signOut();
+
+  if (error) {
+    $("update-status").textContent = error.message;
+    return;
+  }
+
+  coachGrade = null;
+  resetForm();
+
+  $("coach-panel").hidden = true;
+  $("login-form").hidden = false;
+  $("login-status").textContent = "Logged out.";
+
+  render();
+});
+
+// ========================================
+// PUBLISH AND EDIT UPDATES
+// ========================================
+
+function resetForm() {
+  editingId = null;
+
+  $("update-form").reset();
+
+  $("update-form")
+    .querySelector('[type="submit"]')
+    .textContent = "Publish Update";
+}
+
+$("update-form").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  if (!coachGrade) return;
+
+  const payload = {
+    grade: coachGrade,
+    kind: $("kind").value,
+    name: $("event-name").value.trim(),
+    date: $("event-date").value || null,
+    time: $("event-time").value.trim() || null,
+    location: $("event-location").value.trim() || null,
+    tentative: $("tentative").checked
+  };
+
+  if (!payload.name) {
+    $("update-status").textContent = "Enter a title.";
+    return;
+  }
+
+  if (payload.kind !== "announcement" && !payload.date) {
+    $("update-status").textContent = "Select an event date.";
+    return;
+  }
+
+  $("update-status").textContent = "Publishing...";
+
+  const submitButton = $("update-form")
+    .querySelector('[type="submit"]');
+
+  submitButton.disabled = true;
+
+  try {
+    let query;
+
+    if (editingId) {
+      query = db
+        .from("team_updates")
+        .update(payload)
+        .eq("id", editingId)
+        .eq("grade", coachGrade);
+    } else {
+      query = db
+        .from("team_updates")
+        .insert(payload);
+    }
+
+    const { error } = await query.select("id").single();
+
+    if (error) throw error;
+
+    resetForm();
+
+    $("update-status").textContent =
+      "Update published successfully!";
+
+    switchGrade(coachGrade);
+
+    await loadUpdates();
+  } catch (error) {
+    $("update-status").textContent = error.message;
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+
+// ========================================
+// EDIT AND DELETE ACTIONS
+// ========================================
+
+async function handleEventAction(event) {
+  const button = event.target.closest("[data-action]");
+
+  if (!button || coachGrade !== currentGrade) return;
+
+  const id = button.dataset.id;
+
+  const item = [
+    ...getSchedule(),
+    ...updates.filter(update =>
+      String(update.grade) === coachGrade
+    )
+  ].find(entry => String(entry.id) === id);
+
+  if (!item) return;
+
+  if (button.dataset.action === "edit") {
+    const isBase = item.source === "base";
+
+    editingId = isBase ? null : item.id;
+
+    $("kind").value = item.kind;
+    $("event-name").value = item.name;
+    $("event-date").value = item.date || "";
+    $("event-time").value = item.time || "";
+    $("event-location").value = item.location || "";
+    $("tentative").checked = item.tentative;
+
+    $("update-form")
+      .querySelector('[type="submit"]')
+      .textContent = editingId
+        ? "Save Changes"
+        : "Publish Update";
+
+    $("update-status").textContent = isBase
+      ? "Keep the original title, date and type to override this event."
+      : "Editing published update.";
+
+    $("coach-panel").scrollIntoView({
+      behavior: "smooth"
+    });
+  }
+
+  if (button.dataset.action === "delete") {
+    if (item.source === "base") return;
+
+    if (!confirm(`Delete "${item.name}"?`)) return;
+
+    const { error } = await db
+      .from("team_updates")
+      .delete()
+      .eq("id", item.id)
+      .eq("grade", coachGrade)
+      .select("id")
+      .single();
+
+    if (error) {
+      $("update-status").textContent = error.message;
+      return;
+    }
+
+    resetForm();
+
+    $("update-status").textContent = "Update deleted.";
+
+    await loadUpdates();
+  }
+}
+
+$("events").addEventListener("click", handleEventAction);
+$("ann").addEventListener("click", handleEventAction);
+
+// ========================================
+// CALENDAR DOWNLOAD
+// ========================================
+
+function icsEscape(value) {
+  return String(value ?? "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\r?\n/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;");
+}
+
+function calendarTime(value) {
+  const match = String(value || "").match(
+    /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i
+  );
+
+  if (!match) return null;
+
+  let hours = Number(match[1]) % 12;
+
+  if (match[3].toUpperCase() === "PM") {
+    hours += 12;
+  }
+
+  return String(hours).padStart(2, "0") +
+    match[2] + "00";
+}
+
+$("download").addEventListener("click", () => {
+  const schedule = getSchedule().filter(item => item.date);
+
+  const stamp = new Date().toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}/, "");
+
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//MysCel Tech//MAP Bees Volleyball//EN",
+    "CALSCALE:GREGORIAN",
+    "X-WR-CALNAME:MAP Bees Volleyball " + currentGrade + "th Grade"
+  ];
+
+  schedule.forEach(event => {
+    const date = event.date.replace(/-/g, "");
+
+    const parts = String(event.time || "")
+      .split(/[–—-]/);
+
+    let startText = parts[0].trim();
+
+    if (parts.length > 1 && !/AM|PM/i.test(startText)) {
+      const suffix = parts[1].match(/AM|PM/i);
+      if (suffix) startText += " " + suffix[0];
+    }
+
+    const start = calendarTime(startText);
+
+    const end = parts.length > 1
+      ? calendarTime(parts[1].trim())
+      : null;
+
+    lines.push(
+      "BEGIN:VEVENT",
+      `UID:${event.id}-${currentGrade}@map-bees-volleyball`,
+      `DTSTAMP:${stamp}`
+    );
+
+    if (start) {
+      lines.push(
+        `DTSTART;TZID=America/Chicago:${date}T${start}`
+      );
+
+      if (end && end > start) {
+        lines.push(
+          `DTEND;TZID=America/Chicago:${date}T${end}`
+        );
+      }
+    } else {
+      lines.push(`DTSTART;VALUE=DATE:${date}`);
+    }
+
+    lines.push(
+      `SUMMARY:${icsEscape(
+        (event.tentative ? "[Tentative] " : "") + event.name
+      )}`,
+      `LOCATION:${icsEscape(event.location || "TBD")}`,
+      `DESCRIPTION:${icsEscape(
+        `${eventLabel(event.kind)} | ${event.time || "Time TBD"}`
+      )}`,
+      `STATUS:${event.tentative ? "TENTATIVE" : "CONFIRMED"}`,
+      "END:VEVENT"
+    );
+  });
+
+  lines.push("END:VCALENDAR");
+
+  const blob = new Blob(
+    [lines.join("\r\n") + "\r\n"],
+    { type: "text/calendar;charset=utf-8" }
+  );
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = `MAP-Bees-${currentGrade}th-Grade.ics`;
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+// ========================================
+// REFRESH LIVE UPDATES
+// ========================================
+
+window.addEventListener("focus", loadUpdates);
+
+setInterval(loadUpdates, 60000);
+
+// ========================================
+// INITIALIZE APP
+// ========================================
+
+async function initialize() {
+  render();
+  await loadUpdates();
+  await checkCoach();
+}
+
+initialize();
+
