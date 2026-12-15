@@ -1,1 +1,137 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#000000">
+    <title>MAP Bees Volleyball</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header class="header">
+        <div class="brand">
+            <span class="logo">🐝</span>
+            <div>
+                <h1>MAP BEES</h1>
+                <p>VOLLEYBALL</p>
+            </div>
+        </div>
+        <span class="season">2026–2027 SEASON</span>
+    </header>
+
+    <main>
+
+        <div class="welcome">
+            <h2>Team Hub</h2>
+            <p>One team. One hive. One goal.</p>
+        </div>
+
+        <nav class="grade-tabs">
+            <button id="g7" class="active">7th Grade</button>
+            <button id="g8">8th Grade</button>
+        </nav>
+
+        <section id="next" class="next-event">
+            <h2>Next Event</h2>
+            <p>Loading schedule...</p>
+        </section>
+
+        <section class="card">
+            <h2>📢 Announcements</h2>
+            <div id="ann"></div>
+        </section>
+
+        <section class="card">
+            <h2>📅 Season Schedule</h2>
+
+            <nav id="filters" class="filters">
+                <button class="active" data-filter="all">All</button>
+                <button data-filter="practice">Practices</button>
+                <button data-filter="game">Games</button>
+                <button data-filter="tournament">Tournaments</button>
+            </nav>
+
+            <p id="note" class="muted"></p>
+
+            <button id="download" class="gold-button">
+                Download Team Calendar
+            </button>
+
+            <div id="events"></div>
+        </section>
+
+        <section class="card">
+            <h2>Coach Access</h2>
+
+            <form id="login-form">
+                <label for="email">Email Address</label>
+                <input id="email" type="email" required>
+
+                <label for="password">Password</label>
+                <input id="password" type="password" required>
+
+                <button type="submit" class="gold-button">
+                    Coach Login
+                </button>
+            </form>
+
+            <p id="login-status" role="status"></p>
+
+            <div id="coach-panel" hidden>
+                <h3>Coach Dashboard</h3>
+                <p id="coach-grade"></p>
+
+                <form id="update-form">
+
+                    <label for="kind">Event Type</label>
+                    <select id="kind">
+                        <option value="practice">Practice</option>
+                        <option value="game">Game</option>
+                        <option value="tournament">Tournament</option>
+                        <option value="announcement">Announcement</option>
+                    </select>
+
+                    <label for="event-name">Title</label>
+                    <input id="event-name" type="text" required>
+
+                    <label for="event-date">Date</label>
+                    <input id="event-date" type="date">
+
+                    <label for="event-time">Time</label>
+                    <input id="event-time" type="text">
+
+                    <label for="event-location">Location</label>
+                    <input id="event-location" type="text">
+
+                    <label class="checkbox-label">
+                        <input id="tentative" type="checkbox" checked>
+                        Tentative
+                    </label>
+
+                    <button type="submit" class="gold-button">
+                        Publish Update
+                    </button>
+
+                </form>
+
+                <p id="update-status" role="status"></p>
+
+                <button id="logout">Log Out</button>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <strong>MAP BEES VOLLEYBALL</strong>
+        <p>Powered by MysCel Tech™</p>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="script.js"></script>
+
+</body>
+</html>
+
