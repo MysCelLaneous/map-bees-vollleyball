@@ -1,4 +1,3 @@
-
 const SUPABASE_URL =
   "https://iozwhcyulwcbpuvdfohr.supabase.co";
 
@@ -129,14 +128,6 @@ function eventLabel(kind) {
   }[kind] || "Event";
 }
 
-function eventIcon(kind) {
-  return {
-    practice: "🏐",
-    game: "🏆",
-    tournament: "🥇",
-    announcement: "📢"
-  }[kind] || "📅";
-}
 
 // ========================================
 // LOAD SUPABASE UPDATES
@@ -214,7 +205,7 @@ function renderNext() {
   }
 
   $("next").innerHTML = `
-    <h2>${eventIcon(next.kind)} Next Event</h2>
+    <h2>Next Event</h2>
     <h3>${escapeHTML(next.name)}</h3>
     <p>${escapeHTML(formatDate(next.date))}</p>
     <p>
@@ -246,7 +237,7 @@ function renderAnnouncements() {
 
   $("ann").innerHTML = announcements.map(item => `
     <article class="event">
-      <h3>📢 ${escapeHTML(item.name)}</h3>
+      <h3>${escapeHTML(item.name)}</h3>
       ${item.date
         ? `<p>${escapeHTML(formatDate(item.date))}</p>`
         : ""}
@@ -323,7 +314,6 @@ function renderEvents() {
     <article class="event ${escapeHTML(event.kind)}">
       <div class="event-header">
         <span class="badge">
-          ${eventIcon(event.kind)}
           ${eventLabel(event.kind)}
         </span>
         ${event.tentative
@@ -333,9 +323,9 @@ function renderEvents() {
 
       <h3>${escapeHTML(event.name)}</h3>
 
-      <p>📅 ${escapeHTML(formatDate(event.date))}</p>
-      <p>🕒 ${escapeHTML(event.time || "TBD")}</p>
-      <p>📍 ${escapeHTML(event.location || "TBD")}</p>
+      <p>Date: ${escapeHTML(formatDate(event.date))}</p>
+      <p>Time: ${escapeHTML(event.time || "TBD")}</p>
+      <p>Location: ${escapeHTML(event.location || "TBD")}</p>
 
       ${event.kind !== "practice" ? `
         <p>
@@ -775,4 +765,5 @@ async function initialize() {
 }
 
 initialize();
+
 
