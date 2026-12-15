@@ -1,1 +1,510 @@
 
+:root {
+    --black: #000000;
+    --gold: #FFC107;
+    --white: #FFFFFF;
+    --background: #F4F4F4;
+    --muted: #666666;
+    --border: #E2E2E2;
+    --radius: 14px;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--background);
+    color: var(--black);
+    font-family: -apple-system, BlinkMacSystemFont,
+        "Segoe UI", Arial, sans-serif;
+    line-height: 1.5;
+}
+
+/* HEADER */
+
+.header {
+    background: var(--black);
+    color: var(--white);
+    border-bottom: 5px solid var(--gold);
+    padding: 24px 30px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.logo {
+    font-size: 48px;
+}
+
+.brand h1 {
+    margin: 0;
+    color: var(--gold);
+    font-size: 30px;
+    font-weight: 900;
+    letter-spacing: 2px;
+}
+
+.brand p {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 5px;
+}
+
+.season {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    border: 1px solid var(--gold);
+    color: var(--gold);
+    border-radius: 6px;
+    padding: 8px 12px;
+}
+
+/* MAIN CONTENT */
+
+main {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 24px 18px;
+}
+
+.welcome {
+    margin-bottom: 24px;
+}
+
+.welcome h2 {
+    font-size: 32px;
+    font-weight: 800;
+    margin: 0;
+}
+
+.welcome p {
+    color: var(--muted);
+    margin: 4px 0;
+}
+
+/* GRADE SELECTION */
+
+.grade-tabs {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.grade-tabs button {
+    flex: 1;
+    padding: 15px;
+    font-size: 16px;
+    font-weight: 800;
+    border: 2px solid var(--black);
+    border-radius: 10px;
+}
+
+.grade-tabs button.active {
+    background: var(--black);
+    color: var(--gold);
+}
+
+/* GENERAL BUTTONS */
+
+button {
+    font: inherit;
+    font-weight: 600;
+    background: var(--white);
+    color: var(--black);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 16px;
+    cursor: pointer;
+    transition: background 0.2s,
+        transform 0.2s;
+}
+
+button:hover {
+    background: #EAEAEA;
+}
+
+button:active {
+    transform: scale(0.98);
+}
+
+button:focus-visible {
+    outline: 3px solid #B88600;
+    outline-offset: 3px;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.gold-button {
+    background: var(--gold);
+    color: var(--black);
+    border: none;
+    font-weight: 800;
+}
+
+.gold-button:hover {
+    background: #E5AC00;
+}
+
+/* NEXT EVENT */
+
+.next-event {
+    background: var(--black);
+    color: var(--white);
+    border-radius: var(--radius);
+    border-left: 6px solid var(--gold);
+    padding: 26px;
+    margin-bottom: 20px;
+}
+
+.next-event h2 {
+    color: var(--gold);
+    font-size: 26px;
+    margin: 8px 0;
+}
+
+.next-event .tag {
+    color: var(--gold);
+}
+
+.next-event .muted {
+    color: #CCCCCC;
+}
+
+.next-event p {
+    margin: 5px 0;
+}
+
+/* CONTENT CARDS */
+
+.card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+    margin-bottom: 20px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.04);
+}
+
+.card h2 {
+    margin: 0 0 18px;
+    font-size: 21px;
+    font-weight: 800;
+    border-bottom: 3px solid var(--gold);
+    padding-bottom: 10px;
+}
+
+/* ANNOUNCEMENTS */
+
+#ann p,
+.announcement {
+    background: #FFF8DF;
+    border-left: 4px solid var(--gold);
+    border-radius: 6px;
+    padding: 14px;
+    margin: 10px 0;
+    overflow-wrap: anywhere;
+}
+
+/* SCHEDULE FILTERS */
+
+.filters {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.filters button {
+    font-size: 14px;
+}
+
+.filters button.active {
+    background: var(--black);
+    color: var(--gold);
+    border-color: var(--black);
+}
+
+#download {
+    margin: 8px 0 18px;
+}
+
+/* SCHEDULE EVENTS */
+
+.event {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.event:last-child {
+    border-bottom: none;
+}
+
+.date {
+    background: var(--gold);
+    color: var(--black);
+    min-width: 72px;
+    text-align: center;
+    border-radius: 10px;
+    padding: 12px 8px;
+    font-size: 18px;
+    font-weight: 900;
+}
+
+.practice .date {
+    background: #EEEEEE;
+    color: var(--black);
+}
+
+.game .date {
+    background: var(--gold);
+    color: var(--black);
+}
+
+.tournament .date {
+    background: var(--black);
+    color: var(--gold);
+}
+
+.info {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.info strong {
+    display: block;
+    font-size: 17px;
+    margin: 3px 0;
+}
+
+.tag {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+}
+
+.muted {
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.tentative {
+    display: inline-block;
+    background: #FFF0BF;
+    color: #705000;
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+/* COACH LOGIN */
+
+form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+label {
+    font-size: 14px;
+    font-weight: 700;
+    margin-top: 5px;
+}
+
+input,
+select,
+textarea {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid #CCCCCC;
+    border-radius: 8px;
+    background: var(--white);
+    color: var(--black);
+    font: inherit;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    outline: 2px solid #B88600;
+    border-color: #B88600;
+}
+
+form .gold-button {
+    margin-top: 10px;
+    padding: 14px;
+}
+
+.checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 8px 0;
+}
+
+.checkbox-label input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--gold);
+}
+
+/* COACH DASHBOARD */
+
+#coach-panel {
+    margin-top: 20px;
+    padding: 20px;
+    background: #F7F7F7;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+#coach-panel h3 {
+    margin-top: 0;
+    font-size: 22px;
+}
+
+#coach-grade {
+    background: var(--black);
+    color: var(--gold);
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-weight: 700;
+}
+
+#login-status,
+#update-status {
+    font-size: 14px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+#logout {
+    width: 100%;
+    margin-top: 15px;
+    background: var(--black);
+    color: var(--white);
+}
+
+#logout:hover {
+    background: #333333;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* FOOTER */
+
+footer {
+    background: var(--black);
+    color: var(--white);
+    text-align: center;
+    padding: 28px 15px;
+    border-top: 4px solid var(--gold);
+}
+
+footer strong {
+    color: var(--gold);
+    letter-spacing: 2px;
+    font-size: 14px;
+}
+
+footer p {
+    color: #BBBBBB;
+    font-size: 12px;
+    margin: 8px 0 0;
+}
+
+/* MOBILE RESPONSIVENESS */
+
+@media (max-width: 600px) {
+
+    .header {
+        padding: 20px 16px;
+    }
+
+    .brand h1 {
+        font-size: 25px;
+    }
+
+    .brand p {
+        font-size: 12px;
+    }
+
+    .logo {
+        font-size: 40px;
+    }
+
+    .season {
+        font-size: 10px;
+    }
+
+    main {
+        padding: 18px 12px;
+    }
+
+    .welcome h2 {
+        font-size: 28px;
+    }
+
+    .card {
+        padding: 16px;
+    }
+
+    .next-event {
+        padding: 20px;
+    }
+
+    .next-event h2 {
+        font-size: 23px;
+    }
+
+    .filters {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .event {
+        gap: 12px;
+    }
+
+    .date {
+        min-width: 60px;
+        font-size: 16px;
+    }
+
+    .info strong {
+        font-size: 15px;
+    }
+
+    #download {
+        width: 100%;
+    }
+
+    #coach-panel {
+        padding: 14px;
+    }
+
+}
+
