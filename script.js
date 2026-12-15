@@ -1,3 +1,4 @@
+
 const SUPABASE_URL =
   "https://iozwhcyulwcbpuvdfohr.supabase.co";
 
@@ -48,19 +49,6 @@ const games = [
 // TENTATIVE 7TH GRADE PRACTICES
 // ========================================
 
-const practiceDates = [
-  "2027-01-04",
-  "2027-01-05",
-  "2027-01-07",
-  "2027-01-14",
-  "2027-01-18",
-  "2027-01-21",
-  "2027-01-25",
-  "2027-01-28",
-  "2027-02-01",
-  "2027-02-04"
-];
-
 const baseGames = games.map((game, index) => ({
   id: `game-${index}`,
   date: game[0],
@@ -69,20 +57,6 @@ const baseGames = games.map((game, index) => ({
   location: game[3],
   kind: game[4] || "game",
   tentative: false,
-  source: "base"
-}));
-
-const basePractices = practiceDates.map((date, index) => ({
-  id: `practice-${index}`,
-  grade: "7",
-  date,
-  name: date === "2027-01-18"
-    ? "Team Practice — Pending Gym Availability"
-    : "Team Practice",
-  time: "3:45–5:00 PM",
-  location: "MAP",
-  kind: "practice",
-  tentative: true,
   source: "base"
 }));
 
@@ -155,8 +129,7 @@ async function loadUpdates() {
 
 function getSchedule() {
   const base = [
-    ...baseGames,
-    ...(currentGrade === "7" ? basePractices : [])
+    ...baseGames
   ];
 
   const live = updates
@@ -297,15 +270,13 @@ function renderEvents() {
       );
 
   $("note").textContent = [
-    currentGrade === "7"
-      ? "Practice dates are tentative until confirmed by the coach."
-      : "8th-grade practices will be posted by the coach.",
+    schedule.some(e => e.kind === "practice") ? "Practice dates are subject to coach confirmation." : "Practice dates and times: TBA.",
     loadError
   ].filter(Boolean).join(" ");
 
   if (!filtered.length) {
     $("events").innerHTML = `
-      <p class="muted">No events in this category.</p>
+      <p class="muted">${currentFilter === "practice" ? "Practice dates and times: TBA." : "No events in this category."}</p>
     `;
     return;
   }
@@ -323,9 +294,9 @@ function renderEvents() {
 
       <h3>${escapeHTML(event.name)}</h3>
 
-      <p>Date: ${escapeHTML(formatDate(event.date))}</p>
-      <p>Time: ${escapeHTML(event.time || "TBD")}</p>
-      <p>Location: ${escapeHTML(event.location || "TBD")}</p>
+      <p>${escapeHTML(formatDate(event.date))}</p>
+      <p>${escapeHTML(event.time || "TBD")}</p>
+      <p>${escapeHTML(event.location || "TBD")}</p>
 
       ${event.kind !== "practice" ? `
         <p>
@@ -344,6 +315,7 @@ function render() {
   $("g7").classList.toggle("active", currentGrade === "7");
   $("g8").classList.toggle("active", currentGrade === "8");
 
+  $("practice-summary").textContent = getSchedule().some(e => e.kind === "practice") ? "View published practice dates in Schedule." : "TBA — Dates and times will be announced by the coach.";
   renderNext();
   renderAnnouncements();
   renderEvents();
@@ -596,6 +568,7 @@ async function handleEventAction(event) {
       ? "Keep the original title, date and type to override this event."
       : "Editing published update.";
 
+    location.hash = "coach";
     $("coach-panel").scrollIntoView({
       behavior: "smooth"
     });
@@ -767,3 +740,10 @@ async function initialize() {
 initialize();
 
 
+function showPage() {
+ const page = ["home","schedule","announcements","coach"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
+ document.querySelectorAll("[data-page]").forEach(el => el.hidden = el.dataset.page !== page);
+ document.querySelectorAll("[data-nav]").forEach(el => { if(el.dataset.nav === page) el.setAttribute("aria-current","page"); else el.removeAttribute("aria-current"); });
+ window.scrollTo(0,0);
+}
+window.addEventListener("hashchange",showPage); showPage();
