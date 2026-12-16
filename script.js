@@ -17,6 +17,8 @@ let coachGrade = null;
 let updates = [];
 let editingId = null;
 let loadError = "";
+let districtEvents = [], districtError = "", monthly = false;
+let month = new Date(2027,0,1);
 
 // ========================================
 // COMPETITION SCHEDULE
@@ -265,7 +267,7 @@ function renderEvents() {
   const filtered = currentFilter === "all"
     ? schedule
     : schedule.filter(event =>
-        event.kind === currentFilter
+        currentFilter === "home" || currentFilter === "away" ? event.kind === "game" && !!event.location && (event.location.trim().toUpperCase() === "MAP") === (currentFilter === "home") : event.kind === currentFilter
       );
 
   $("note").textContent = [
@@ -273,7 +275,8 @@ function renderEvents() {
     loadError
   ].filter(Boolean).join(" ");
 
-  if (!filtered.length) {
+  renderMonth(filtered);
+  if (!filtered.length && !$ ("district-overlay").checked) {
     $("events").innerHTML = `
       <p class="muted">${currentFilter === "practice" ? "Practice dates and times: TBA." : "No events in this category."}</p>
     `;
@@ -307,7 +310,7 @@ function renderEvents() {
 
       ${coachActions(event)}
     </article>
-  `).join("");
+  `).join("") + ($("district-overlay").checked ? districtMarkup(districtEvents.filter(d => d.end_date >= todayISO())) : "");
 }
 
 function render() {
@@ -318,6 +321,7 @@ function render() {
   renderNext();
   renderAnnouncements();
   renderEvents();
+  renderDistrict();
 }
 
 // ========================================
@@ -492,6 +496,19 @@ $("update-form").addEventListener("submit", async event => {
   submitButton.disabled = true;
 
   try {
+    const extra = $("repeat-dates").value.trim();
+    if (extra && (payload.kind !== "practice" || editingId)) throw new Error("Additional dates are available only for new practices.");
+    const dates = [...new Set([payload.date, ...extra.split(",").map(x=>x.trim()).filter(Boolean)])];
+    if (dates.some(d => d && (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d)) || new Date(d).toISOString().slice(0,10)!==d))) throw new Error("Enter valid dates in YYYY-MM-DD format.");
+    if (payload.kind !== "announcement") {
+      const warnings = [];
+      for (const d of dates) {
+        const {data,error} = await db.rpc("check_schedule_conflicts", {proposed_date:d});
+        if(error) throw new Error("Unable to check district conflicts: " + error.message);
+        for(const item of data || []) warnings.push(d + ": " + item.event_title + " (" + item.severity + ")");
+      }
+      if(warnings.length && !confirm("District calendar advisories:\n" + warnings.join("\n") + "\n\nPublish anyway?")) { $("update-status").textContent="Not published. Review dates."; return; }
+    }
     let query;
 
     if (editingId) {
@@ -503,10 +520,10 @@ $("update-form").addEventListener("submit", async event => {
     } else {
       query = db
         .from("team_updates")
-        .insert(payload);
+        .insert(dates.map(date => ({...payload,date})));
     }
 
-    const { error } = await query.select("id").single();
+    const { error } = await query.select("id");
 
     if (error) throw error;
 
@@ -732,17 +749,53 @@ setInterval(loadUpdates, 60000);
 
 async function initialize() {
   render();
-  await loadUpdates();
+  await Promise.all([loadUpdates(), loadDistrict()]);
   await checkCoach();
 }
 
-initialize();
+
 
 
 function showPage() {
- const page = ["home","schedule","announcements","coach"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
+ const page = ["home","schedule","announcements","district","coach"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
  document.querySelectorAll("[data-page]").forEach(el => el.hidden = el.dataset.page !== page);
  document.querySelectorAll("[data-nav]").forEach(el => { if(el.dataset.nav === page) el.setAttribute("aria-current","page"); else el.removeAttribute("aria-current"); });
  window.scrollTo(0,0);
 }
 window.addEventListener("hashchange",showPage); showPage();
+
+async function loadDistrict(){
+ const {data,error}=await db.from("district_events").select("*").order("start_date");
+ districtError=error ? "District calendar unavailable. Please consult the official calendar." : "";
+ if(!error) districtEvents=data||[];
+ render();
+}
+function districtMarkup(items){
+ return (districtError ? `<p role="alert">${escapeHTML(districtError)}</p>` : "") + items.map(d=>`<article class="district-row"><strong>${escapeHTML(d.title)}</strong><span>${escapeHTML(formatDate(d.start_date))}${d.end_date!==d.start_date ? " – "+escapeHTML(formatDate(d.end_date)):""}</span><span class="badge">${d.conflict_level==="restricted"?"High warning":escapeHTML(d.conflict_level)}</span></article>`).join("");
+}
+function renderDistrict(){ $("district-list").innerHTML=districtMarkup(districtEvents); }
+function renderMonth(items){
+ $("events").hidden=monthly; $("month-grid").hidden=!monthly; $("month-controls").hidden=!monthly;
+ if(!monthly)return;
+ const y=month.getFullYear(), m=month.getMonth();
+ $("month-label").textContent=month.toLocaleDateString("en-US",{month:"long",year:"numeric"});
+ let html=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(x=>`<strong class="weekday">${x}</strong>`).join("");
+ for(let i=0;i<new Date(y,m,1).getDay();i++)html+='<div class="month-day blank"></div>';
+ for(let i=1;i<=new Date(y,m+1,0).getDate();i++){
+ const date=`${y}-${String(m+1).padStart(2,"0")}-${String(i).padStart(2,"0")}`;
+ const events=items.filter(e=>e.date===date).map(e=>`<div class="month-event">${escapeHTML(e.name)}<small>${escapeHTML(e.time||"TBA")}</small></div>`);
+ const districts=$("district-overlay").checked?districtEvents.filter(d=>d.start_date<=date&&d.end_date>=date).map(d=>`<div class="month-district">${escapeHTML(d.title)}</div>`):[];
+ html+=`<div class="month-day"><strong>${i}</strong>${events.join("")}${districts.join("")}</div>`;
+ }
+ $("month-grid").innerHTML=html;
+}
+$("district-overlay").addEventListener("change",renderEvents);
+$("view-toggle").addEventListener("click",()=>{monthly=!monthly;$("view-toggle").textContent=monthly?"List view":"Monthly calendar";renderEvents();});
+$("prev-month").addEventListener("click",()=>{month=new Date(month.getFullYear(),month.getMonth()-1,1);renderEvents();});
+$("next-month").addEventListener("click",()=>{month=new Date(month.getFullYear(),month.getMonth()+1,1);renderEvents();});
+$("event-date").addEventListener("change",()=>{
+ const date=$("event-date").value;
+ $("conflict-preview").textContent=districtEvents.filter(d=>d.start_date<=date&&d.end_date>=date&&d.category!=="attendance").map(d=>d.title).join(" • ");
+});
+window.addEventListener("focus",loadDistrict);
+initialize();

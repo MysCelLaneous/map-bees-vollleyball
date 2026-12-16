@@ -596,3 +596,5 @@ footer p {
     }
 
 }
+
+.calendar-controls,#month-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:16px 0}.district-row{display:grid;grid-template-columns:2fr 2fr 1fr;gap:12px;background:white;border:1px solid #dedede;border-left:4px solid #888;padding:16px;margin:8px 0;border-radius:6px}#month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.month-day{background:white;border:1px solid #dedede;min-height:100px;padding:6px;overflow-wrap:anywhere}.month-day.blank{background:transparent;border:0}.month-event,.month-district{font-size:12px;padding:4px;margin-top:4px;background:#fff1c2}.month-district{background:#e8e8e8}.month-event small{display:block}.weekday{text-align:center;font-size:12px}#conflict-preview:not(:empty){padding:10px;background:#fff1c2;color:#604600} @media(max-width:600px){.district-row{grid-template-columns:1fr}.month-day{padding:3px;min-height:70px}.month-event,.month-district{font-size:10px;padding:2px}}
