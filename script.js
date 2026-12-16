@@ -17,8 +17,9 @@ let coachGrade = null;
 let updates = [];
 let editingId = null;
 let loadError = "";
-let districtEvents = [], districtError = "", monthly = false;
-let month = new Date(2027,0,1);
+let districtEvents = [], districtError = "", monthly = true;
+let month = new Date(new Date().getFullYear(),new Date().getMonth(),1);
+let districtMonth = new Date(month), districtMonthly = true;
 
 // ========================================
 // COMPETITION SCHEDULE
@@ -760,6 +761,7 @@ function showPage() {
  const page = ["home","schedule","announcements","district","coach"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
  document.querySelectorAll("[data-page]").forEach(el => el.hidden = el.dataset.page !== page);
  document.querySelectorAll("[data-nav]").forEach(el => { if(el.dataset.nav === page) el.setAttribute("aria-current","page"); else el.removeAttribute("aria-current"); });
+ document.querySelector(".team").hidden = page === "district";
  window.scrollTo(0,0);
 }
 window.addEventListener("hashchange",showPage); showPage();
@@ -771,24 +773,38 @@ async function loadDistrict(){
  render();
 }
 function districtMarkup(items){
- return (districtError ? `<p role="alert">${escapeHTML(districtError)}</p>` : "") + items.map(d=>`<article class="district-row"><strong>${escapeHTML(d.title)}</strong><span>${escapeHTML(formatDate(d.start_date))}${d.end_date!==d.start_date ? " – "+escapeHTML(formatDate(d.end_date)):""}</span><span class="badge">${d.conflict_level==="restricted"?"High warning":escapeHTML(d.conflict_level)}</span></article>`).join("");
+ return (districtError ? `<p role="alert">${escapeHTML(districtError)}</p>` : "") + items.map(d=>`<article class="district-row"><strong>${escapeHTML(d.title)}</strong><span>${escapeHTML(formatDate(d.start_date))}${d.end_date!==d.start_date ? " – "+escapeHTML(formatDate(d.end_date)):""}</span><span class="badge">${escapeHTML(d.category.replaceAll("_"," "))}</span></article>`).join("");
 }
-function renderDistrict(){ $("district-list").innerHTML=districtMarkup(districtEvents); }
-function renderMonth(items){
- $("events").hidden=monthly; $("month-grid").hidden=!monthly; $("month-controls").hidden=!monthly;
- if(!monthly)return;
- const y=month.getFullYear(), m=month.getMonth();
- $("month-label").textContent=month.toLocaleDateString("en-US",{month:"long",year:"numeric"});
+function homeGame(e){return e.kind === "game" && (e.location||"").trim().toUpperCase()==="MAP";}
+function districtClass(d){return d.category === "half_day" ? "half-day" : d.conflict_level !== "info" ? "closure" : "district-info";}
+function calendarGrid(target, label, dateMonth, items, districts){
+ const y=dateMonth.getFullYear(), m=dateMonth.getMonth();
+ $(label).textContent=dateMonth.toLocaleDateString("en-US",{month:"long",year:"numeric"});
  let html=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(x=>`<strong class="weekday">${x}</strong>`).join("");
  for(let i=0;i<new Date(y,m,1).getDay();i++)html+='<div class="month-day blank"></div>';
  for(let i=1;i<=new Date(y,m+1,0).getDate();i++){
  const date=`${y}-${String(m+1).padStart(2,"0")}-${String(i).padStart(2,"0")}`;
- const events=items.filter(e=>e.date===date).map(e=>`<div class="month-event">${escapeHTML(e.name)}<small>${escapeHTML(e.time||"TBA")}</small></div>`);
- const districts=$("district-overlay").checked?districtEvents.filter(d=>d.start_date<=date&&d.end_date>=date).map(d=>`<div class="month-district">${escapeHTML(d.title)}</div>`):[];
- html+=`<div class="month-day"><strong>${i}</strong>${events.join("")}${districts.join("")}</div>`;
+ const dayEvents=items.filter(e=>e.date===date);
+ const events=dayEvents.map(e=>`<div class="month-event ${homeGame(e)?"home-game":e.kind==="game"?"away-game":escapeHTML(e.kind)}">${escapeHTML(e.name)}<small>${escapeHTML(e.time||"TBA")}</small></div>`);
+ const school=districts.filter(d=>d.start_date<=date&&d.end_date>=date).map(d=>`<div class="month-district ${districtClass(d)}">${escapeHTML(d.title)}</div>`);
+ html+=`<div class="month-day ${date===todayISO()?"today":""}"><div class="day-heading"><strong>${i}</strong>${dayEvents.some(homeGame)?'<img src="bee.svg" class="day-bee" alt="Home game">':''}</div>${events.join("")}${school.join("")}</div>`;
  }
- $("month-grid").innerHTML=html;
+ $(target).innerHTML=html;
 }
+function renderDistrict(){
+ $("district-list").hidden=districtMonthly; $("district-grid").hidden=!districtMonthly; $("district-month-controls").hidden=!districtMonthly;
+ $("district-list").innerHTML=districtMarkup(districtEvents);
+ $("district-status").textContent=districtError;
+ if(districtMonthly)calendarGrid("district-grid","district-month-label",districtMonth,[],districtEvents);
+}
+function renderMonth(items){
+ $("events").hidden=monthly; $("month-grid").hidden=!monthly; $("month-controls").hidden=!monthly;
+ $("calendar-status").textContent=$("district-overlay").checked?districtError:"";
+ if(monthly)calendarGrid("month-grid","month-label",month,items,$("district-overlay").checked?districtEvents:[]);
+}
+$("district-toggle").addEventListener("click",()=>{districtMonthly=!districtMonthly;$("district-toggle").textContent=districtMonthly?"List view":"Monthly calendar";renderDistrict();});
+$("district-prev").addEventListener("click",()=>{districtMonth=new Date(districtMonth.getFullYear(),districtMonth.getMonth()-1,1);renderDistrict();});
+$("district-next").addEventListener("click",()=>{districtMonth=new Date(districtMonth.getFullYear(),districtMonth.getMonth()+1,1);renderDistrict();});
 $("district-overlay").addEventListener("change",renderEvents);
 $("view-toggle").addEventListener("click",()=>{monthly=!monthly;$("view-toggle").textContent=monthly?"List view":"Monthly calendar";renderEvents();});
 $("prev-month").addEventListener("click",()=>{month=new Date(month.getFullYear(),month.getMonth()-1,1);renderEvents();});
