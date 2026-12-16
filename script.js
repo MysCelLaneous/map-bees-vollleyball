@@ -1,4 +1,3 @@
-
 const SUPABASE_URL =
   "https://iozwhcyulwcbpuvdfohr.supabase.co";
 
