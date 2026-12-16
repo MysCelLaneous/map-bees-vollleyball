@@ -464,6 +464,7 @@ function syncForm() {
   $("message").required = ann;
   $("event-date").required = !ann;
   $("update-form").querySelector('[type="submit"]').textContent = editingId ? "Save Changes" : ann ? "Publish Announcement" : "Publish Event";
+  renderRepeatPicker();
   previewConflict();
 }
 $("kind").addEventListener("change",syncForm);
@@ -471,6 +472,8 @@ function resetForm() {
   editingId = null;
 
   $("update-form").reset();
+  $("repeat-dates").value = "";
+  rpMonth = null;
 
   $("update-form")
     .querySelector('[type="submit"]')
@@ -586,6 +589,8 @@ async function handleEventAction(event) {
     editingId = isBase ? null : item.id;
 
     $("update-form").reset();
+  $("repeat-dates").value = "";
+  rpMonth = null;
     $("kind").value = item.kind;
     $("message").value = item.message || [item.time,item.location].filter(Boolean).join(" · ");
     $("priority").value = item.priority || "normal";
@@ -836,6 +841,30 @@ function previewConflict(){
  const date=$("event-date").value;
  $("conflict-preview").textContent=districtEvents.filter(d=>d.start_date<=date&&d.end_date>=date&&d.category!=="attendance").map(d=>d.title).join(" • ");
 }
+let rpMonth = null;
+function renderRepeatPicker() {
+ const primary = $("event-date").value;
+ const selected = new Set($("repeat-dates").value.split(",").filter(Boolean));
+ if(primary) selected.delete(primary);
+ $("repeat-dates").value = [...selected].sort().join(",");
+ if(!rpMonth) { const d = primary ? new Date(primary+"T12:00:00") : new Date(); rpMonth = new Date(d.getFullYear(),d.getMonth(),1); }
+ const y=rpMonth.getFullYear(),m=rpMonth.getMonth();
+ $("rp-month").textContent=rpMonth.toLocaleDateString("en-US",{month:"long",year:"numeric"});
+ const grid=$("rp-grid"); grid.replaceChildren();
+ for(const day of ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]) {const el=document.createElement("span");el.textContent=day;grid.append(el);}
+ for(let i=0;i<new Date(y,m,1).getDay();i++)grid.append(document.createElement("span"));
+ for(let i=1;i<=new Date(y,m+1,0).getDate();i++) {
+ const date=`${y}-${String(m+1).padStart(2,"0")}-${String(i).padStart(2,"0")}`;
+ const b=document.createElement("button");b.type="button";b.textContent=i;b.dataset.date=date;b.disabled=date===primary;b.setAttribute("aria-label",formatDate(date)+(date===primary?" (primary date)":""));b.setAttribute("aria-pressed",String(selected.has(date)||date===primary));
+ b.addEventListener("click",()=>{if(selected.has(date))selected.delete(date);else selected.add(date);$("repeat-dates").value=[...selected].sort().join(",");renderRepeatPicker();grid.querySelector(`[data-date="${date}"]`)?.focus();});grid.append(b);
+ }
+ $("rp-summary").textContent=selected.size?`${selected.size} additional date${selected.size===1?"":"s"} selected: ${[...selected].sort().map(formatDate).join(", ")}`:"No additional dates selected.";
+}
+$("rp-prev").addEventListener("click",()=>{rpMonth=new Date(rpMonth.getFullYear(),rpMonth.getMonth()-1,1);renderRepeatPicker();});
+$("rp-next").addEventListener("click",()=>{rpMonth=new Date(rpMonth.getFullYear(),rpMonth.getMonth()+1,1);renderRepeatPicker();});
+$("rp-clear").addEventListener("click",()=>{$("repeat-dates").value="";renderRepeatPicker();});
+$("event-date").addEventListener("change",()=>{rpMonth=null;renderRepeatPicker();});
+
 $("event-date").addEventListener("change",previewConflict);
 syncForm();
 window.addEventListener("focus",loadDistrict);
