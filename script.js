@@ -75,6 +75,27 @@ function escapeHTML(value) {
     .replace(/'/g, "&#39;");
 }
 
+function normalizePracticeDate(value) {
+  const input = value.trim();
+  let year, month, day;
+  const iso = input.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const us = input.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})$/);
+  if (iso) {
+    [, year, month, day] = iso;
+  } else if (us) {
+    [, month, day, year] = us;
+    if (year.length === 2) year = "20" + year;
+  } else {
+    throw new Error("Invalid date: " + input + ". Use MM/DD/YYYY or YYYY-MM-DD.");
+  }
+  const date = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+  const parsed = new Date(date);
+  if (year === "0000" || isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+    throw new Error("Invalid calendar date: " + input + ".");
+  }
+  return date;
+}
+
 function formatDate(date) {
   if (!date) return "Date TBD";
 
@@ -495,7 +516,7 @@ $("update-form").addEventListener("submit", async event => {
   try {
     const extra = payload.kind === "practice" && !editingId ? $("repeat-dates").value.trim() : "";
     if (extra && (payload.kind !== "practice" || editingId)) throw new Error("Additional dates are available only for new practices.");
-    const dates = [...new Set([payload.date, ...extra.split(",").map(x=>x.trim()).filter(Boolean)])];
+    const dates = [...new Set([payload.date, ...extra.split(",").map(x=>x.trim()).filter(Boolean).map(normalizePracticeDate)])];
     if (dates.some(d => d && (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d)) || new Date(d).toISOString().slice(0,10)!==d))) throw new Error("Enter valid dates in YYYY-MM-DD format.");
     if (payload.kind !== "announcement") {
       const warnings = [];
