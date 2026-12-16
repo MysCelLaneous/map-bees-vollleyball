@@ -198,36 +198,17 @@ function renderNext() {
 // ========================================
 
 function renderAnnouncements() {
-  const announcements = updates.filter(item =>
-    String(item.grade) === currentGrade &&
-    item.kind === "announcement"
-  );
-
-  if (!announcements.length) {
-    $("ann").innerHTML = `
-      <p class="muted">No announcements at this time.</p>
-    `;
-    return;
-  }
-
-  $("ann").innerHTML = announcements.map(item => `
-    <article class="event">
-      <h3>${escapeHTML(item.name)}</h3>
-      ${item.date
-        ? `<p>${escapeHTML(formatDate(item.date))}</p>`
-        : ""}
-      ${item.time
-        ? `<p>${escapeHTML(item.time)}</p>`
-        : ""}
-      ${item.location
-        ? `<p>${escapeHTML(item.location)}</p>`
-        : ""}
-      ${item.tentative
-        ? "<p><strong>Tentative</strong></p>"
-        : ""}
-      ${coachActions(item)}
-    </article>
-  `).join("");
+  const all = updates.filter(item => String(item.grade) === currentGrade && item.kind === "announcement");
+  const active = item => !item.expires_on || item.expires_on >= todayISO();
+  const announcements = all.filter(item => active(item) || coachGrade === currentGrade).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||String(b.created_at||b.date||"").localeCompare(String(a.created_at||a.date||"")));
+  const markup = (item, actions=false) => `<article class="event announcement ${["urgent","important"].includes(item.priority)?item.priority:""}">
+    <div class="announcement-meta">${item.pinned?"PINNED · ":""}${escapeHTML(item.priority||"normal")}${!active(item)?" · EXPIRED":""}</div>
+    <h3>${escapeHTML(item.name)}</h3><p class="announcement-message">${escapeHTML(item.message || [item.time,item.location].filter(Boolean).join(" · "))}</p>
+    ${item.date?`<p>${escapeHTML(formatDate(item.date))}</p>`:""}${actions?coachActions(item):""}</article>`;
+  $("ann").innerHTML = announcements.map(item=>markup(item,true)).join("") || '<p class="muted">No announcements at this time.</p>';
+  const pinned = announcements.filter(item=>item.pinned && active(item));
+  $("pinned-ann").hidden = !pinned.length;
+  $("pinned-ann").innerHTML = pinned.length ? '<h2>Pinned announcements</h2>'+pinned.map(item=>markup(item)).join("") : "";
 }
 
 // ========================================
@@ -454,6 +435,17 @@ $("logout").addEventListener("click", async () => {
 // PUBLISH AND EDIT UPDATES
 // ========================================
 
+function syncForm() {
+  const ann = $("kind").value === "announcement";
+  $("schedule-fields").hidden = ann;
+  $("announcement-fields").hidden = !ann;
+  $("repeat-options").hidden = ann || $("kind").value !== "practice" || !!editingId;
+  $("message").required = ann;
+  $("event-date").required = !ann;
+  $("update-form").querySelector('[type="submit"]').textContent = editingId ? "Save Changes" : ann ? "Publish Announcement" : "Publish Event";
+  previewConflict();
+}
+$("kind").addEventListener("change",syncForm);
 function resetForm() {
   editingId = null;
 
@@ -462,6 +454,7 @@ function resetForm() {
   $("update-form")
     .querySelector('[type="submit"]')
     .textContent = "Publish Update";
+  syncForm();
 }
 
 $("update-form").addEventListener("submit", async event => {
@@ -479,6 +472,9 @@ $("update-form").addEventListener("submit", async event => {
     tentative: $("tentative").checked
   };
 
+  const ann = payload.kind === "announcement";
+  Object.assign(payload, {message:ann?$("message").value.trim():null, priority:ann?$("priority").value:"normal", expires_on:ann?$("expires-on").value||null:null, pinned:ann && $("pinned").checked});
+  if (ann) { Object.assign(payload,{date:null,time:null,location:null,tentative:false}); if(!payload.message){$("update-status").textContent="Enter an announcement message.";return;} }
   if (!payload.name) {
     $("update-status").textContent = "Enter a title.";
     return;
@@ -497,7 +493,7 @@ $("update-form").addEventListener("submit", async event => {
   submitButton.disabled = true;
 
   try {
-    const extra = $("repeat-dates").value.trim();
+    const extra = payload.kind === "practice" && !editingId ? $("repeat-dates").value.trim() : "";
     if (extra && (payload.kind !== "practice" || editingId)) throw new Error("Additional dates are available only for new practices.");
     const dates = [...new Set([payload.date, ...extra.split(",").map(x=>x.trim()).filter(Boolean)])];
     if (dates.some(d => d && (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d)) || new Date(d).toISOString().slice(0,10)!==d))) throw new Error("Enter valid dates in YYYY-MM-DD format.");
@@ -568,7 +564,12 @@ async function handleEventAction(event) {
 
     editingId = isBase ? null : item.id;
 
+    $("update-form").reset();
     $("kind").value = item.kind;
+    $("message").value = item.message || [item.time,item.location].filter(Boolean).join(" · ");
+    $("priority").value = item.priority || "normal";
+    $("expires-on").value = item.expires_on || "";
+    $("pinned").checked = !!item.pinned;
     $("event-name").value = item.name;
     $("event-date").value = item.date || "";
     $("event-time").value = item.time || "";
@@ -581,6 +582,7 @@ async function handleEventAction(event) {
         ? "Save Changes"
         : "Publish Update";
 
+    syncForm();
     $("update-status").textContent = isBase
       ? "Keep the original title, date and type to override this event."
       : "Editing published update.";
@@ -809,9 +811,11 @@ $("district-overlay").addEventListener("change",renderEvents);
 $("view-toggle").addEventListener("click",()=>{monthly=!monthly;$("view-toggle").textContent=monthly?"List view":"Monthly calendar";renderEvents();});
 $("prev-month").addEventListener("click",()=>{month=new Date(month.getFullYear(),month.getMonth()-1,1);renderEvents();});
 $("next-month").addEventListener("click",()=>{month=new Date(month.getFullYear(),month.getMonth()+1,1);renderEvents();});
-$("event-date").addEventListener("change",()=>{
+function previewConflict(){
  const date=$("event-date").value;
  $("conflict-preview").textContent=districtEvents.filter(d=>d.start_date<=date&&d.end_date>=date&&d.category!=="attendance").map(d=>d.title).join(" • ");
-});
+}
+$("event-date").addEventListener("change",previewConflict);
+syncForm();
 window.addEventListener("focus",loadDistrict);
 initialize();
